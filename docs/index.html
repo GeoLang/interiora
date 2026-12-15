@@ -1,45 +1,37 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Interiora: Indoor Mapping and Navigation</title>
-<style>
-*{margin:0;padding:0;box-sizing:border-box}
-:root{--bg:#0d1117;--card:#161b22;--border:#30363d;--text:#c9d1d9;--heading:#f0f6fc;--accent:#a78bfa;--accent2:#3fb950;--muted:#8b949e}
-body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;line-height:1.6}
-a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
-.container{max-width:900px;margin:0 auto;padding:0 24px}
-header{border-bottom:1px solid var(--border);padding:64px 0 40px;text-align:center;background:linear-gradient(180deg,#1a1030 0%,var(--bg) 100%)}
-header h1{font-size:3rem;font-weight:700;background:linear-gradient(135deg,var(--accent),#06b6d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:12px}
-header .tagline{font-size:1.2rem;color:var(--muted);max-width:600px;margin:0 auto}
-.badges{margin-top:20px;display:flex;gap:8px;justify-content:center}
-.badges img{height:24px}
-section{padding:48px 0;border-bottom:1px solid var(--border)}
-h2{font-size:1.5rem;color:var(--heading);margin-bottom:16px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-top:16px}
-.card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:20px}
-.card h3{color:var(--heading);font-size:1rem;margin-bottom:8px}
-.card p{font-size:.9rem;color:var(--muted)}
-table{width:100%;border-collapse:collapse;margin-top:16px;font-size:.9rem}
-th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border)}
-th{color:var(--accent);font-weight:600}
-code{background:#1a2030;padding:2px 6px;border-radius:4px;font-size:.85rem}
-pre{background:#1a2030;border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin-top:12px}
-footer{padding:32px 0;text-align:center;color:var(--muted);font-size:.85rem}
-</style>
+<meta name="description" content="Indoor mapping and navigation library and HTTP server: venue models, routes inside a venue, and positions from signal readings the caller supplies.">
+<link rel="stylesheet" href="/assets/geolang-pages.css">
 </head>
 <body>
-<header>
-<div class="container">
-<h1>Interiora</h1>
-<p class="tagline">Indoor mapping and navigation library and HTTP server: venue models, routes inside a venue, and positions from signal readings the caller supplies.</p>
-<div class="badges">
-<img src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg" alt="License">
-<img src="https://img.shields.io/badge/Rust-2024_edition-orange.svg" alt="Rust">
-</div>
-</div>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+    <nav class="site-nav container" aria-label="Main">
+        <a class="site-brand" href="./">Interiora</a>
+        <div class="nav-links">
+            <a href="/#projects">All projects</a>
+            <a href="#api">HTTP API</a>
+            <a href="#quickstart">Quick start</a>
+            <a class="nav-source" href="https://github.com/GeoLang/interiora">GitHub</a>
+        </div>
+    </nav>
 </header>
+
+<main id="main">
+<section class="hero">
+    <div class="hero-content container">
+        <h1><span>Interiora</span></h1>
+        <p class="hero-sub">Indoor mapping and navigation library and HTTP server: venue models, routes inside a venue, and positions from signal readings the caller supplies.</p>
+        <div class="hero-actions">
+            <a class="btn btn-accent" href="#quickstart">Quick start</a>
+            <a class="btn" href="./api/">Rust docs</a>
+        </div>
+    </div>
+</section>
 
 <section>
 <div class="container">
@@ -62,11 +54,11 @@ footer{padding:32px 0;text-align:center;color:var(--muted);font-size:.85rem}
 </div>
 </section>
 
-<section>
+<section id="api">
 <div class="container">
 <h2>HTTP API</h2>
 <p>The <code>interiora-server</code> crate serves the core over HTTP. A client posts one document per venue, containing the venue, an optional navigation graph, and optional fingerprints, then reads floors, routes, and positions back out of it. Graph edges in the document are index pairs into its own node list. The repository carries a ready document at <code>examples/venue-demo.json</code>.</p>
-<table>
+<div aria-label="HTTP API" class="table-scroll" role="region" tabindex="0"><table>
 <tr><th>Route</th><th>Role</th><th>Returns</th></tr>
 <tr><td><code>GET /health</code></td><td>open</td><td>Status and crate version.</td></tr>
 <tr><td><code>GET /venues</code></td><td>any known role</td><td>Venue summaries sorted by name, each with its floor ordinals.</td></tr>
@@ -75,8 +67,15 @@ footer{padding:32px 0;text-align:center;color:var(--muted);font-size:.85rem}
 <tr><td><code>GET /venues/{id}/floors/{ordinal}/geojson</code></td><td>any known role</td><td>A GeoJSON FeatureCollection in lon/lat holding the floor's units, openings, and amenities.</td></tr>
 <tr><td><code>POST /venues/{id}/route</code></td><td>any known role</td><td>A LineString, distance, walk time, per-segment instructions, and the floor of every vertex. Endpoints are <code>{lon, lat, floor}</code> and <code>mode</code> is <code>default</code> or <code>accessible</code>.</td></tr>
 <tr><td><code>POST /venues/{id}/position</code></td><td>any known role</td><td>Local position, floor, accuracy, confidence, and lon/lat, from a <code>signals</code> map of identifier to RSSI.</td></tr>
-</table>
-<p>Floor coordinates are metres on a tangent plane at the venue anchor, with <code>+x</code> east and <code>+y</code> north. Every route except <code>/health</code> needs a platform JWT signed with the 32-byte-or-longer secret in <code>PLATFORM_JWT_SECRET</code>, and the server refuses to start without it. <code>PORT</code> sets the listen port, 3000 by default. Setting <code>INTERIORA_DATA_DIR</code> mirrors venues to that directory as JSON and reloads them at startup. Without it they are held in memory only. The token's <code>role</code> claim must be <code>viewer</code>, <code>editor</code> or <code>admin</code>. A token carrying <code>aud</code>, <code>token_use</code>, <code>agora_use</code> or <code>geolang_use</code> gets 401, even with a null value.</p>
+</table></div>
+<p>Floor coordinates are metres on a tangent plane at the venue anchor, with <code>+x</code> east and <code>+y</code> north.</p>
+<h3>Server settings</h3>
+<ul>
+<li><code>PORT</code> defaults to 3000.</li>
+<li><code>INTERIORA_DATA_DIR</code> saves venues as JSON and reloads them at startup. With the variable unset, venues stay in memory.</li>
+<li><code>PLATFORM_JWT_SECRET</code> must contain at least 32 bytes for the server to start.</li>
+</ul>
+<p>Every route except <code>/health</code> requires a JWT signed with that secret and a <code>viewer</code>, <code>editor</code>, or <code>admin</code> role. Tokens carrying <code>aud</code>, <code>token_use</code>, <code>agora_use</code>, or <code>geolang_use</code> get 401, even with null values.</p>
 <p>Run it with <code>PLATFORM_JWT_SECRET="$(openssl rand -hex 32)" cargo run -p interiora-server</code>. A <code>v*</code> tag publishes the Docker image as <code>ghcr.io/geolang/interiora</code> and attaches Linux and macOS binaries to the GitHub release.</p>
 </div>
 </section>
@@ -99,7 +98,7 @@ footer{padding:32px 0;text-align:center;color:var(--muted);font-size:.85rem}
 </div>
 </section>
 
-<section>
+<section id="quickstart">
 <div class="container">
 <h2>Quick Start</h2>
 <pre><code>use interiora_core::{
@@ -118,17 +117,24 @@ let shop = graph.add_node(
 );
 graph.add_edge(entrance, shop, TraversalType::Walk);
 
-let route = find_route(&graph, entrance, shop, AccessibilityMode::Default)?;
+let route = find_route(&amp;graph, entrance, shop, AccessibilityMode::Default)?;
 println!("Distance: {:.1}m", route.total_distance);</code></pre>
 </div>
 </section>
+</main>
 
-<footer>
-<div class="container">
+<footer class="site-footer">
+    <div class="footer-inner container">
+        <div>
 <p><a href="./api/">API docs</a></p>
-<p>Part of the <a href="https://github.com/GeoLang">GeoLang</a> geospatial platform.</p>
-<p>&copy; 2026 Grok Image Compression Inc. Licensed under AGPL-3.0-or-later.</p>
-</div>
+<p>Part of the <a href="/">GeoLang</a> geospatial platform.</p>
+<p>© 2026 Grok Image Compression Inc. Licensed under AGPL-3.0-or-later.</p>
+        </div>
+        <div class="footer-links">
+            <a href="/#projects">All projects</a>
+            <a href="https://github.com/GeoLang/interiora/blob/master/LICENSE">License</a>
+        </div>
+    </div>
 </footer>
 </body>
 </html>

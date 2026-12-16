@@ -83,18 +83,17 @@
 <section>
 <div class="container">
 <h2>Architecture</h2>
-<pre><code>┌─────────────────────────────────────────┐
-│  Venue                                  │
-│  └── FloorPlan (level, units, openings) │
-├─────────────────────────────────────────┤
-│  IndoorGraph (nodes, edges)             │
-│  PositioningEngine (fingerprints)       │
-│  (separate objects, assembled by the    │
-│   server alongside the venue)           │
-├─────────────────────────────────────────┤
-│  Routing                                │
-│  └── Dijkstra + AccessibilityMode       │
-└─────────────────────────────────────────┘</code></pre>
+<pre class="text-diagram" tabindex="0" role="region" aria-label="Interiora architecture diagram"><code>+---------------------------------------------------+
+| Venue                                             |
+|   FloorPlan (level, units, openings)              |
++---------------------------------------------------+
+| IndoorGraph (nodes, edges)                        |
+| PositioningEngine (fingerprints)                  |
+| The server assembles these alongside the venue.   |
++---------------------------------------------------+
+| Routing                                           |
+|   Dijkstra + AccessibilityMode                    |
++---------------------------------------------------+</code></pre>
 </div>
 </section>
 

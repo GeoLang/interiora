@@ -7,6 +7,39 @@ use uuid::Uuid;
 
 use crate::floor_plan::Point2D;
 
+/// Walking speed in meters per second.
+const WALK_SPEED_MPS: f64 = 1.2;
+
+struct FloorChange {
+    meters: f64,
+    seconds: f64,
+}
+
+fn floor_change(traversal: TraversalType) -> FloorChange {
+    // 30 degree flights between floors 4 m apart are 8 m long over 6.9 m of plan
+    match traversal {
+        TraversalType::Walk => FloorChange {
+            meters: 0.0,
+            seconds: 0.0,
+        },
+        // OpenTripPlanner takes 20 seconds per floor
+        TraversalType::Elevator => FloorChange {
+            meters: 4.0,
+            seconds: 20.0,
+        },
+        // OpenTripPlanner takes three times as long as walking the plan length
+        TraversalType::Stairs => FloorChange {
+            meters: 8.0,
+            seconds: 17.0,
+        },
+        // OpenTripPlanner takes 0.45 m of plan length per second
+        TraversalType::Escalator => FloorChange {
+            meters: 8.0,
+            seconds: 15.0,
+        },
+    }
+}
+
 /// Indoor navigation graph for a venue.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct IndoorGraph {
@@ -35,18 +68,23 @@ impl IndoorGraph {
 
     /// Add an edge between two nodes.
     pub fn add_edge(&mut self, from: Uuid, to: Uuid, traversal: TraversalType) {
-        let from_pos = self.node_position(from);
-        let to_pos = self.node_position(to);
-        let weight = match (from_pos, to_pos) {
-            (Some(a), Some(b)) => a.distance_to(&b),
-            _ => 1.0,
+        let (plan_distance, floors) = match (self.node(from), self.node(to)) {
+            (Some(a), Some(b)) => (
+                a.position.distance_to(&b.position),
+                f64::from(a.floor_ordinal.abs_diff(b.floor_ordinal)),
+            ),
+            _ => (1.0, 0.0),
         };
+        let floor_change = floor_change(traversal);
+        let weight = plan_distance.max(floors * floor_change.meters);
+        let seconds = (plan_distance / WALK_SPEED_MPS).max(floors * floor_change.seconds);
 
         let edge_idx = self.edges.len();
         self.edges.push(IndoorEdge {
             from,
             to,
             weight,
+            seconds,
             traversal,
             accessible: true,
         });
@@ -58,6 +96,7 @@ impl IndoorGraph {
             from: to,
             to: from,
             weight,
+            seconds,
             traversal,
             accessible: true,
         });
@@ -97,10 +136,6 @@ impl IndoorGraph {
     /// Total edge count (including reverse edges).
     pub fn edge_count(&self) -> usize {
         self.edges.len()
-    }
-
-    fn node_position(&self, id: Uuid) -> Option<Point2D> {
-        self.node(id).map(|n| n.position)
     }
 }
 
@@ -167,6 +202,7 @@ pub struct IndoorEdge {
     pub to: Uuid,
     /// Edge weight (typically distance in meters).
     pub weight: f64,
+    pub seconds: f64,
     /// How this edge is traversed.
     pub traversal: TraversalType,
     /// Whether this edge is wheelchair-accessible.
@@ -274,5 +310,28 @@ mod tests {
 
         let edges = graph.edges_from(n1);
         assert!((edges[0].weight - 5.0).abs() < 1e-10);
+    }
+
+    #[test]
+    fn test_floor_change_has_a_length_and_a_time() {
+        let mut graph = IndoorGraph::new();
+        let mut node = |x: f64, floor: i32| {
+            graph.add_node(IndoorNode::new(
+                Point2D::new(x, 0.0),
+                floor,
+                NodeKind::Stairs,
+            ))
+        };
+        let (ground, third, far) = (node(0.0, 0), node(0.0, 3), node(60.0, 1));
+        graph.add_edge(ground, third, TraversalType::Stairs);
+        graph.add_edge(ground, third, TraversalType::Elevator);
+        graph.add_edge(ground, far, TraversalType::Escalator);
+
+        let costs: Vec<(f64, f64)> = graph
+            .edges_from(ground)
+            .iter()
+            .map(|edge| (edge.weight, edge.seconds))
+            .collect();
+        assert_eq!(costs, [(24.0, 51.0), (12.0, 60.0), (60.0, 50.0)]);
     }
 }

@@ -39,10 +39,10 @@
 <div class="grid">
 <div class="card"><h3>Venue Modelling</h3><p>Venues, floors, units, openings and amenities. 12 unit categories, floors sorted by ordinal, and a lat/lon anchor per venue.</p></div>
 <div class="card"><h3>Indoor Graph</h3><p>Nodes joined by two-way edges, each with a traversal type: walk, elevator, stairs or escalator. Nearest-node search per floor.</p></div>
-<div class="card"><h3>Dijkstra Routing</h3><p>Shortest path between two nodes, with a walk time at 1.2 m/s. One instruction per segment, without bearings or left/right turns.</p></div>
+<div class="card"><h3>Dijkstra Routing</h3><p>Quickest path between two nodes, walking at 1.2 m/s. One instruction per segment, without bearings or left/right turns.</p></div>
 <div class="card"><h3>Fingerprint Positioning</h3><p>k-NN matching (k = 3 by default) over a caller-supplied map of signal identifier to RSSI, with no BLE or WiFi code of its own. The reported accuracy is the spread of the chosen survey points, not a validated error bound, and confidence is an unlabelled 0-1 curve.</p></div>
 <div class="card"><h3>Wheelchair Routing</h3><p>Skips edges marked inaccessible. The HTTP server's loader marks stair and escalator edges that way. <code>interiora-core</code> on its own marks every edge accessible, so a library caller clears the flag by hand.</p></div>
-<div class="card"><h3>Multi-Floor</h3><p>Routes change floor over elevator, stair and escalator edges, and the server returns the floor of every route vertex so a client can draw one floor at a time.</p></div>
+<div class="card"><h3>Multi-Floor</h3><p>Routes change floor over elevator, stair and escalator edges, each with a length and a time per floor, and the server returns the floor of every route vertex so a client can draw one floor at a time.</p></div>
 </div>
 </div>
 </section>
@@ -65,7 +65,7 @@
 <tr><td><code>POST /venues</code></td><td>editor or admin</td><td>The id of the stored venue.</td></tr>
 <tr><td><code>DELETE /venues/{id}</code></td><td>editor or admin</td><td>No content.</td></tr>
 <tr><td><code>GET /venues/{id}/floors/{ordinal}/geojson</code></td><td>any known role</td><td>A GeoJSON FeatureCollection in lon/lat holding the floor's units, openings, and amenities.</td></tr>
-<tr><td><code>POST /venues/{id}/route</code></td><td>any known role</td><td>A LineString, distance, walk time, per-segment instructions, and the floor of every vertex. Endpoints are <code>{lon, lat, floor}</code> and <code>mode</code> is <code>default</code> or <code>accessible</code>.</td></tr>
+<tr><td><code>POST /venues/{id}/route</code></td><td>any known role</td><td>A LineString, distance, travel time, per-segment instructions, and the floor of every vertex. Endpoints are <code>{lon, lat, floor}</code> and <code>mode</code> is <code>default</code> or <code>accessible</code>.</td></tr>
 <tr><td><code>POST /venues/{id}/position</code></td><td>any known role</td><td>Local position, floor, accuracy, confidence, and lon/lat, from a <code>signals</code> map of identifier to RSSI.</td></tr>
 </table></div>
 <p>Floor coordinates are metres on a tangent plane at the venue anchor, with <code>+x</code> east and <code>+y</code> north.</p>

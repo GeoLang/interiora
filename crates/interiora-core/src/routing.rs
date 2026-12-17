@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use crate::error::Error;
 use crate::floor_plan::Point2D;
-use crate::graph::{IndoorGraph, TraversalType};
+use crate::graph::{IndoorEdge, IndoorGraph, TraversalType};
 
 /// A computed indoor route.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -19,7 +19,6 @@ pub struct IndoorRoute {
     pub segments: Vec<RouteSegment>,
     /// Total distance in meters.
     pub total_distance: f64,
-    /// Estimated walk time in seconds (assuming 1.2 m/s).
     pub estimated_time_s: f64,
     /// Whether the route involves floor changes.
     pub multi_floor: bool,
@@ -42,9 +41,6 @@ pub struct RouteSegment {
     pub instruction: String,
 }
 
-/// Walking speed in meters per second.
-const WALK_SPEED_MPS: f64 = 1.2;
-
 /// Accessibility preference for routing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AccessibilityMode {
@@ -54,7 +50,6 @@ pub enum AccessibilityMode {
     Wheelchair,
 }
 
-/// Find shortest route between two nodes.
 pub fn find_route(
     graph: &IndoorGraph,
     from: Uuid,
@@ -70,7 +65,7 @@ pub fn find_route(
 
     // Dijkstra
     let mut dist: HashMap<Uuid, f64> = HashMap::new();
-    let mut prev: HashMap<Uuid, Uuid> = HashMap::new();
+    let mut prev: HashMap<Uuid, &IndoorEdge> = HashMap::new();
     let mut heap = BinaryHeap::new();
 
     dist.insert(from, 0.0);
@@ -94,10 +89,10 @@ pub fn find_route(
                 continue;
             }
 
-            let next_cost = cost + edge.weight;
+            let next_cost = cost + edge.seconds;
             if next_cost < *dist.get(&edge.to).unwrap_or(&f64::MAX) {
                 dist.insert(edge.to, next_cost);
-                prev.insert(edge.to, node);
+                prev.insert(edge.to, edge);
                 heap.push(DijkstraState {
                     cost: next_cost,
                     node: edge.to,
@@ -114,35 +109,34 @@ pub fn find_route(
         });
     }
 
-    let mut path = vec![to];
+    let mut path = Vec::new();
     let mut current = to;
     while current != from {
-        current = *prev.get(&current).unwrap();
-        path.push(current);
+        let edge = prev[&current];
+        path.push(edge);
+        current = edge.from;
     }
     path.reverse();
 
     // Build segments
     let mut segments = Vec::new();
+    let mut node_ids = vec![from];
     let mut total_distance = 0.0;
+    let mut estimated_time_s = 0.0;
     let mut has_floor_change = false;
 
-    for window in path.windows(2) {
-        let from_node = graph.node(window[0]).unwrap();
-        let to_node = graph.node(window[1]).unwrap();
-
-        let edge = graph
-            .edges_from(window[0])
-            .into_iter()
-            .find(|e| e.to == window[1])
-            .unwrap();
+    for edge in path {
+        let from_node = graph.node(edge.from).unwrap();
+        let to_node = graph.node(edge.to).unwrap();
 
         if from_node.floor_ordinal != to_node.floor_ordinal {
             has_floor_change = true;
         }
 
         let instruction = make_instruction(edge.traversal, to_node.floor_ordinal, &to_node.label);
+        node_ids.push(edge.to);
         total_distance += edge.weight;
+        estimated_time_s += edge.seconds;
 
         segments.push(RouteSegment {
             from: from_node.position,
@@ -155,10 +149,10 @@ pub fn find_route(
     }
 
     Ok(IndoorRoute {
-        node_ids: path,
+        node_ids,
         segments,
         total_distance,
-        estimated_time_s: total_distance / WALK_SPEED_MPS,
+        estimated_time_s,
         multi_floor: has_floor_change,
     })
 }
@@ -298,6 +292,7 @@ mod tests {
             from: a,
             to: stairs,
             weight: 5.0,
+            seconds: 5.0,
             traversal: TraversalType::Stairs,
             accessible: false,
         });
@@ -307,6 +302,7 @@ mod tests {
             from: stairs,
             to: a,
             weight: 5.0,
+            seconds: 5.0,
             traversal: TraversalType::Stairs,
             accessible: false,
         });
@@ -321,5 +317,75 @@ mod tests {
         let route = find_route(&graph, a, dest, AccessibilityMode::Wheelchair).unwrap();
         assert!(route.node_ids.contains(&elev));
         assert!(!route.node_ids.contains(&stairs));
+    }
+
+    #[test]
+    fn test_floors_are_not_changed_to_save_a_few_meters() {
+        let mut graph = IndoorGraph::new();
+        let mut node = |x: f64, y: f64, floor: i32| {
+            graph.add_node(IndoorNode::new(
+                Point2D::new(x, y),
+                floor,
+                NodeKind::Waypoint,
+            ))
+        };
+        let start = node(0.0, 0.0, 0);
+        let corner = node(0.0, 10.0, 0);
+        let end = node(10.0, 10.0, 0);
+        let above_start = node(0.0, 0.0, 1);
+        let above_end = node(10.0, 10.0, 1);
+        graph.add_edge(start, corner, TraversalType::Walk);
+        graph.add_edge(corner, end, TraversalType::Walk);
+        graph.add_edge(start, above_start, TraversalType::Stairs);
+        graph.add_edge(above_start, above_end, TraversalType::Walk);
+        graph.add_edge(above_end, end, TraversalType::Stairs);
+
+        let route = find_route(&graph, start, end, AccessibilityMode::Default).unwrap();
+        assert_eq!(route.node_ids, [start, corner, end]);
+        assert!((route.total_distance - 20.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_ten_floors_take_distance_and_time() {
+        let mut graph = IndoorGraph::new();
+        let landings: Vec<Uuid> = (0..=10)
+            .map(|floor| {
+                graph.add_node(IndoorNode::new(
+                    Point2D::new(0.0, 0.0),
+                    floor,
+                    NodeKind::Stairs,
+                ))
+            })
+            .collect();
+        for pair in landings.windows(2) {
+            graph.add_edge(pair[0], pair[1], TraversalType::Stairs);
+        }
+
+        let route = find_route(
+            &graph,
+            landings[0],
+            landings[10],
+            AccessibilityMode::Default,
+        )
+        .unwrap();
+        assert_eq!(route.total_distance, 80.0);
+        assert_eq!(route.estimated_time_s, 170.0);
+    }
+
+    #[test]
+    fn test_instruction_names_the_edge_the_route_uses() {
+        let mut graph = IndoorGraph::new();
+        let ground = graph.add_node(IndoorNode::new(Point2D::new(0.0, 0.0), 0, NodeKind::Stairs));
+        let first = graph.add_node(IndoorNode::new(Point2D::new(0.0, 0.0), 1, NodeKind::Stairs));
+        graph.add_edge(ground, first, TraversalType::Stairs);
+        graph.add_edge(ground, first, TraversalType::Elevator);
+        for edge in &mut graph.edges {
+            edge.accessible = edge.traversal == TraversalType::Elevator;
+        }
+
+        let route = find_route(&graph, ground, first, AccessibilityMode::Wheelchair).unwrap();
+        assert_eq!(route.segments.len(), 1);
+        assert_eq!(route.segments[0].instruction, "Take elevator to floor 1");
+        assert_eq!(route.estimated_time_s, 20.0);
     }
 }

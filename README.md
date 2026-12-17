@@ -11,14 +11,16 @@ Interiora models indoor venues, routes between points inside them, and estimates
 
 - **Venue modelling**: venues, floors sorted by ordinal, units with a category such as room, shop or corridor, openings and amenities
 - **Indoor graph**: nodes joined by two-way edges with a traversal type (walk, elevator, stairs, escalator), and nearest-node search per floor
-- **Shortest-path routing**: Dijkstra, with one instruction per segment and a walk time at 1.2 m/s
+- **Quickest-path routing**: Dijkstra over travel time, with one instruction per segment. Walking is 1.2 m/s
 - **Wheelchair routing**: `AccessibilityMode::Wheelchair` skips edges whose `accessible`
   flag is false. `IndoorGraph::add_edge` always sets it true, so a core caller clears it on
   `graph.edges` by hand. The server's document loader clears it on stair and escalator edges.
 - **Fingerprint positioning**: k-NN matching (k = 3 by default) over a caller-supplied map
   of signal identifier to RSSI. Scanning and any radio model are the caller's. There is no
   BLE or WiFi code here.
-- **Multi-floor routes**: floor changes over elevator, stair and escalator edges
+- **Multi-floor routes**: floor changes over elevator, stair and escalator edges. Each floor adds
+  at least 8 m and 17 s on stairs, 8 m and 15 s on an escalator, and 4 m and 20 s in an
+  elevator. The wait for an elevator is not counted
 
 ### Limits
 
@@ -56,7 +58,7 @@ complete document you can post as is.
 | `POST /venues` | editor or admin | store an upload document, returns its venue id |
 | `DELETE /venues/{id}` | editor or admin | drop a venue |
 | `GET /venues/{id}/floors/{ordinal}/geojson` | any known role | the floor as a GeoJSON FeatureCollection in lon/lat, with unit, opening, and amenity features |
-| `POST /venues/{id}/route` | any known role | route between two `{lon, lat, floor}` points, `mode` of `default` or `accessible`. Returns a LineString, distance, walk time, instructions and the floor of each vertex |
+| `POST /venues/{id}/route` | any known role | route between two `{lon, lat, floor}` points, `mode` of `default` or `accessible`. Returns a LineString, distance, travel time, instructions and the floor of each vertex |
 | `POST /venues/{id}/position` | any known role | estimate a position from a `signals` map of identifier to RSSI. Returns local position, floor, accuracy, confidence and lon/lat |
 
 Route endpoints snap to the nearest graph node on their floor. Local floor metres

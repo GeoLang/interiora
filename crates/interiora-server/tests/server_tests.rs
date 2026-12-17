@@ -267,14 +267,14 @@ async fn default_route_takes_the_stairs() {
     assert_eq!(instructions.len(), coords.len() - 1);
     assert!(
         instructions.iter().any(|i| i.contains("Take stairs")),
-        "the shorter path is the stairwell: {instructions:?}"
+        "the quicker path is the stairwell: {instructions:?}"
     );
 
     let distance = body["total_distance"].as_f64().unwrap();
-    assert!(distance > 0.0);
-    // 1.2 m/s walking speed
+    // 56.747 m of corridor at 1.2 m/s, then one floor of stairs at 8 m and 17 s
+    assert!((distance - 64.747_345_5).abs() < 1e-6, "{distance}");
     let time = body["estimated_time_s"].as_f64().unwrap();
-    assert!((time - distance / 1.2).abs() < 1e-6);
+    assert!((time - 64.289_454_6).abs() < 1e-6, "{time}");
 }
 
 #[tokio::test]

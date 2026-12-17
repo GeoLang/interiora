@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- 2026-12-17: changing floors takes distance and time. Ten floors of stairs
+  added 0 m and 0 s, and a route could go up a floor and back down to save a few
+  metres of corridor. Routes are now the quickest, not the shortest. Library
+  callers that build an `IndoorEdge` by hand have to set `seconds`.
+- 2026-12-17: where stairs and an elevator join the same two nodes, the
+  instruction names the one the route uses. An accessible route could say "Take
+  stairs".
+
 ### Changed
 - 2026-11-05: `require_auth` calls `platform_auth::verify_token` instead of
   `decode_token`. A token with a `role` and a `token_use`, `agora_use` or

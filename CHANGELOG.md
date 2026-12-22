@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
 ### Fixed
 - 2026-12-17: changing floors takes distance and time. Ten floors of stairs
   added 0 m and 0 s, and a route could go up a floor and back down to save a few

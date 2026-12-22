@@ -66,7 +66,8 @@ are placed on a tangent plane at the venue anchor, `+x` east and `+y` north.
 
 Environment:
 
-- `PLATFORM_JWT_SECRET`: required, the shared HS256 secret.
+- `PLATFORM_JWT_SECRET`: required, the shared HS256 secret, 32 bytes or more and
+  not only whitespace.
 - `PORT`: listen port, 3000 by default.
 - `INTERIORA_DATA_DIR`: when set, venues are mirrored to that directory as JSON
   documents and reloaded at startup. Without it they are held in memory only.

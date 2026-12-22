@@ -714,3 +714,34 @@ async fn a_data_dir_survives_a_restart() {
     assert_eq!(status, StatusCode::NO_CONTENT);
     assert!(!dir.path().join(format!("{id}.json")).exists());
 }
+
+#[test]
+fn the_server_does_not_start_with_a_weak_signing_secret() {
+    // tokio returns an error for an occupied port, so a server that accepts the secret still exits
+    let occupied = std::net::TcpListener::bind("0.0.0.0:0").unwrap();
+    let port = occupied.local_addr().unwrap().port().to_string();
+    let thirty_two_spaces = " ".repeat(32);
+    for (secret, message) in [
+        (None, "PLATFORM_JWT_SECRET: environment variable not found"),
+        (Some(""), "PLATFORM_JWT_SECRET is empty or only whitespace"),
+        (
+            Some(thirty_two_spaces.as_str()),
+            "PLATFORM_JWT_SECRET is empty or only whitespace",
+        ),
+        (
+            Some("short-secret"),
+            "PLATFORM_JWT_SECRET is 12 bytes, need at least 32",
+        ),
+    ] {
+        let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_interiora-server"));
+        command.env("PORT", &port);
+        match secret {
+            Some(secret) => command.env("PLATFORM_JWT_SECRET", secret),
+            None => command.env_remove("PLATFORM_JWT_SECRET"),
+        };
+        let output = command.output().unwrap();
+        let printed = String::from_utf8(output.stderr).unwrap();
+        assert!(!output.status.success(), "{secret:?}");
+        assert!(printed.contains(message), "{secret:?}: {printed}");
+    }
+}

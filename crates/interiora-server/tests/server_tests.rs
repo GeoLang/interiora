@@ -48,7 +48,7 @@ fn mint(role: &str, ttl_s: i64, secret: &str, alg: Algorithm) -> String {
     encode(
         &Header::new(alg),
         &claims,
-        &EncodingKey::from_secret(secret.as_bytes()),
+        &EncodingKey::from_secret(secret.as_bytes()).unwrap(),
     )
     .unwrap()
 }
@@ -70,7 +70,7 @@ fn signed_claims(claims: &Value) -> String {
     encode(
         &Header::default(),
         claims,
-        &EncodingKey::from_secret(SECRET.as_bytes()),
+        &EncodingKey::from_secret(SECRET.as_bytes()).unwrap(),
     )
     .unwrap()
 }

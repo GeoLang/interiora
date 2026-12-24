@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-24
+
 ### Fixed
 - 2026-12-22: the server does not start when `PLATFORM_JWT_SECRET` is only
   whitespace. 32 spaces used to pass. The check is

@@ -1,0 +1,13 @@
+[package]
+name = "interiora-osm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Writes the indoor objects of an OpenStreetMap file to one FlatGeobuf file"
+
+[dependencies]
+flatgeobuf = { version = "7.2", default-features = false }
+osmpbf = "0.3.8"
+
+[dev-dependencies]
+tempfile = "3"

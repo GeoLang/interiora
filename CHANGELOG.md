@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- 2027-01-02: `interiora-osm` writes the rooms, corridors, shops, stairs and platforms of an
+  OpenStreetMap file to one FlatGeobuf file with a spatial index.
+
 ## [0.3.1] - 2026-12-24
 
 ### Fixed

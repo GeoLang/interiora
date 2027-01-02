@@ -109,6 +109,13 @@ spatial index, so a browser can read the objects of one view from web storage wi
 Berlin, 101 MB, takes 0.8 s with 6 cores and 110 MB of memory, and gives 19,614 indoor objects in 5 MB.
 The places take 1.6 s and 186 MB of memory: 107,891 places in 24 MB.
 
+The planet of 2026-09-14, 95 GB, with 36 threads and an NVMe disk:
+
+| | Objects | File | Time | Memory |
+|---|---|---|---|---|
+| `indoor` | 1.5 million | 362 MB | 5 min | 2.6 GB |
+| `places` | 32.7 million | 6.8 GB | 8 min | 21 GB |
+
 ## Quick Start
 
 ```rust

@@ -4,32 +4,34 @@ use std::path::Path;
 use osmpbf::{BlobDecode, BlobReader, Element, ElementReader, RelMemberType};
 
 use crate::geometry::{Geometry, Position, joined_rings, polygons};
-use crate::select::{COLUMNS, is_indoor};
+use crate::select::Selection;
 
-pub struct IndoorObject {
+type ColumnIndex = usize;
+pub type TagsByColumn = Vec<(ColumnIndex, Box<str>)>;
+
+pub struct OsmObject {
     /// openstreetmap type and number, such as way/123
     pub osm: String,
-    /// one entry for each of `COLUMNS`
-    pub tags: Vec<Option<String>>,
+    pub tags: TagsByColumn,
     pub geometry: Geometry,
 }
 
-pub struct IndoorObjects {
-    pub objects: Vec<IndoorObject>,
+pub struct OsmObjects {
+    pub objects: Vec<OsmObject>,
     pub without_geometry: usize,
     pub data_seconds: Option<i64>,
 }
 
 #[derive(Default)]
 struct Selected {
-    nodes: Vec<(i64, Vec<Option<String>>, Position)>,
-    ways: Vec<(i64, Vec<Option<String>>, Vec<i64>)>,
+    nodes: Vec<(i64, TagsByColumn, Position)>,
+    ways: Vec<(i64, TagsByColumn, Vec<i64>)>,
     relations: Vec<Relation>,
 }
 
 struct Relation {
     id: i64,
-    tags: Vec<Option<String>>,
+    tags: TagsByColumn,
     outer: Vec<i64>,
     inner: Vec<i64>,
 }
@@ -43,40 +45,47 @@ impl Selected {
     }
 }
 
-fn column_values<'a>(tags: impl Iterator<Item = (&'a str, &'a str)>) -> Vec<Option<String>> {
-    let mut values = vec![None; COLUMNS.len()];
-    for (key, value) in tags {
-        if let Some(column) = COLUMNS.iter().position(|name| *name == key) {
-            values[column] = Some(value.to_owned());
-        }
-    }
+fn column_values<'a>(
+    columns: &[&str],
+    tags: impl Iterator<Item = (&'a str, &'a str)>,
+) -> TagsByColumn {
+    let mut values: TagsByColumn = tags
+        .filter_map(|(key, value)| {
+            let column = columns.iter().position(|name| *name == key)?;
+            Some((column, value.into()))
+        })
+        .collect();
+    values.sort_by_key(|(column, _)| *column);
     values
 }
 
-fn select(element: Element) -> Selected {
+fn select(element: Element, selection: &Selection) -> Selected {
+    let Selection {
+        columns, includes, ..
+    } = selection;
     let mut selected = Selected::default();
     match element {
-        Element::Node(node) if is_indoor(node.tags()) => {
+        Element::Node(node) if includes(&mut node.tags()) => {
             let position = Position {
                 lon: node.lon(),
                 lat: node.lat(),
             };
-            let tags = column_values(node.tags());
+            let tags = column_values(columns, node.tags());
             selected.nodes.push((node.id(), tags, position));
         }
-        Element::DenseNode(node) if is_indoor(node.tags()) => {
+        Element::DenseNode(node) if includes(&mut node.tags()) => {
             let position = Position {
                 lon: node.lon(),
                 lat: node.lat(),
             };
-            let tags = column_values(node.tags());
+            let tags = column_values(columns, node.tags());
             selected.nodes.push((node.id(), tags, position));
         }
-        Element::Way(way) if is_indoor(way.tags()) => {
-            let tags = column_values(way.tags());
+        Element::Way(way) if includes(&mut way.tags()) => {
+            let tags = column_values(columns, way.tags());
             selected.ways.push((way.id(), tags, way.refs().collect()));
         }
-        Element::Relation(relation) if is_indoor(relation.tags()) => {
+        Element::Relation(relation) if includes(&mut relation.tags()) => {
             let members = |role: &str| {
                 relation
                     .members()
@@ -89,7 +98,7 @@ fn select(element: Element) -> Selected {
             };
             selected.relations.push(Relation {
                 id: relation.id(),
-                tags: column_values(relation.tags()),
+                tags: column_values(columns, relation.tags()),
                 outer: members("outer"),
                 inner: members("inner"),
             });
@@ -150,10 +159,10 @@ fn read_data_seconds(path: &Path) -> osmpbf::Result<Option<i64>> {
     Ok(None)
 }
 
-pub fn read_indoor(path: &Path) -> osmpbf::Result<IndoorObjects> {
+pub fn read_objects(path: &Path, selection: &Selection) -> osmpbf::Result<OsmObjects> {
     let data_seconds = read_data_seconds(path)?;
     let selected = ElementReader::from_path(path)?.par_map_reduce(
-        select,
+        |element| select(element, selection),
         Selected::default,
         Selected::merged,
     )?;
@@ -192,10 +201,14 @@ pub fn read_indoor(path: &Path) -> osmpbf::Result<IndoorObjects> {
     let mut without_geometry = 0;
     let mut objects = Vec::new();
     let mut add = |osm: String, tags, geometry: Option<Geometry>| match geometry {
-        Some(geometry) => objects.push(IndoorObject {
+        Some(geometry) => objects.push(OsmObject {
             osm,
             tags,
-            geometry,
+            geometry: if selection.as_points {
+                Geometry::Point(geometry.centre_of_box())
+            } else {
+                geometry
+            },
         }),
         None => without_geometry += 1,
     };
@@ -218,7 +231,7 @@ pub fn read_indoor(path: &Path) -> osmpbf::Result<IndoorObjects> {
         );
     }
     objects.sort_by(|a, b| a.osm.cmp(&b.osm));
-    Ok(IndoorObjects {
+    Ok(OsmObjects {
         objects,
         without_geometry,
         data_seconds,

@@ -12,6 +12,28 @@ pub enum Geometry {
     Polygons(Vec<Vec<Vec<Position>>>),
 }
 
+impl Geometry {
+    fn positions(&self) -> Box<dyn Iterator<Item = Position> + '_> {
+        match self {
+            Self::Point(position) => Box::new(std::iter::once(*position)),
+            Self::Line(positions) => Box::new(positions.iter().copied()),
+            Self::Polygons(polygons) => Box::new(polygons.iter().flatten().flatten().copied()),
+        }
+    }
+
+    pub fn centre_of_box(&self) -> Position {
+        let (mut low, mut high) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+        for Position { lon, lat } in self.positions() {
+            low = [low[0].min(lon), low[1].min(lat)];
+            high = [high[0].max(lon), high[1].max(lat)];
+        }
+        Position {
+            lon: f64::midpoint(low[0], high[0]),
+            lat: f64::midpoint(low[1], high[1]),
+        }
+    }
+}
+
 fn is_ring<T: PartialEq>(line: &[T]) -> bool {
     line.len() > 3 && line.first() == line.last()
 }

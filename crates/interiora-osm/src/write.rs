@@ -6,10 +6,9 @@ use flatgeobuf::geozero::{ColumnValue, FeatureProcessor, GeomProcessor, Property
 use flatgeobuf::{ColumnType, FgbCrs, FgbWriter, FgbWriterOptions, GeometryType};
 
 use crate::geometry::{Geometry, Position};
-use crate::read::IndoorObjects;
-use crate::select::COLUMNS;
+use crate::read::OsmObjects;
+use crate::select::Selection;
 
-const LAYER: &str = "indoor";
 const LICENCE: &str = "© OpenStreetMap contributors, Open Database License 1.0, \
     https://www.openstreetmap.org/copyright. Made with interiora-osm, \
     https://github.com/GeoLang/interiora";
@@ -49,8 +48,12 @@ fn write_geometry(writer: &mut FgbWriter, geometry: &Geometry) -> GeozeroResult<
     }
 }
 
-pub fn write_flatgeobuf(indoor: &IndoorObjects, out: impl Write) -> Result<(), Box<dyn Error>> {
-    let metadata = indoor
+pub fn write_flatgeobuf(
+    read: &OsmObjects,
+    selection: &Selection,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let metadata = read
         .data_seconds
         .map(|seconds| format!("{{\"data_seconds\":{seconds}}}"));
     let options = FgbWriterOptions {
@@ -66,22 +69,19 @@ pub fn write_flatgeobuf(indoor: &IndoorObjects, out: impl Write) -> Result<(), B
         metadata: metadata.as_deref(),
         ..Default::default()
     };
-    let mut writer = FgbWriter::create_with_options(LAYER, GeometryType::Unknown, options)?;
-    let names = || COLUMNS.iter().copied().chain(["osm"]);
-    for name in names() {
+    let mut writer =
+        FgbWriter::create_with_options(selection.layer, GeometryType::Unknown, options)?;
+    for name in selection.columns.iter().chain(&["osm"]) {
         writer.add_column(name, ColumnType::String, |_, _| {});
     }
-    for (index, object) in indoor.objects.iter().enumerate() {
+    for (index, object) in read.objects.iter().enumerate() {
         write_geometry(&mut writer, &object.geometry)?;
-        let values = object.tags.iter().map(Option::as_deref);
-        for (column, (name, value)) in names()
-            .zip(values.chain([Some(object.osm.as_str())]))
-            .enumerate()
-        {
-            if let Some(value) = value {
-                writer.property(column, name, &ColumnValue::String(value))?;
-            }
+        for (column, value) in &object.tags {
+            let name = selection.columns[*column];
+            writer.property(*column, name, &ColumnValue::String(value))?;
         }
+        let osm = ColumnValue::String(&object.osm);
+        writer.property(selection.columns.len(), "osm", &osm)?;
         writer.feature_end(index as u64)?;
     }
     writer.write(out)?;

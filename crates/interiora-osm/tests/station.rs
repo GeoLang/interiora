@@ -1,12 +1,12 @@
 use std::path::Path;
 
 use flatgeobuf::{FallibleStreamingIterator, FeatureProperties, FgbReader, GeometryType};
-use interiora_osm::{Geometry, read_indoor, write_flatgeobuf};
+use interiora_osm::{Geometry, INDOOR, OsmObjects, PLACES, read_objects, write_flatgeobuf};
 
 const STATION: &str = "tests/fixtures/station.osm.pbf";
 
-fn station() -> interiora_osm::IndoorObjects {
-    read_indoor(Path::new(STATION)).unwrap()
+fn station() -> OsmObjects {
+    read_objects(Path::new(STATION), &INDOOR).unwrap()
 }
 
 #[test]
@@ -36,7 +36,7 @@ fn an_area_is_joined_from_its_ways_and_keeps_its_hole() {
 #[test]
 fn the_file_gives_the_objects_of_a_box_with_their_tags() {
     let mut file = Vec::new();
-    write_flatgeobuf(&station(), &mut file).unwrap();
+    write_flatgeobuf(&station(), &INDOOR, &mut file).unwrap();
 
     let reader = FgbReader::open(std::io::Cursor::new(&file)).unwrap();
     assert!(reader.header().metadata().unwrap().contains("1798761600"));
@@ -66,4 +66,26 @@ fn the_file_gives_the_objects_of_a_box_with_their_tags() {
     assert_eq!(rooms[1].0, "way/20");
     assert_eq!(rooms[1].1.as_deref(), Some("Bäckerei"));
     assert_eq!(rooms[1].2, GeometryType::LineString);
+}
+
+#[test]
+fn places_are_points_with_the_columns_of_places() {
+    let places = read_objects(Path::new(STATION), &PLACES).unwrap();
+    let names: Vec<&str> = places
+        .objects
+        .iter()
+        .map(|place| place.osm.as_str())
+        .collect();
+    assert_eq!(names, ["node/9", "way/20"]);
+
+    let mut file = Vec::new();
+    write_flatgeobuf(&places, &PLACES, &mut file).unwrap();
+    let mut found = FgbReader::open(std::io::Cursor::new(&file))
+        .unwrap()
+        .select_bbox(13.0014, 52.0014, 13.0016, 52.0016)
+        .unwrap();
+    let bakery = found.next().unwrap().unwrap();
+    assert_eq!(bakery.property::<String>("shop").unwrap(), "bakery");
+    assert_eq!(bakery.geometry().unwrap().type_(), GeometryType::Point);
+    assert!(found.next().unwrap().is_none());
 }

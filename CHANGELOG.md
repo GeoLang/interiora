@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - 2027-01-02: `interiora-osm` writes the rooms, corridors, shops, stairs and platforms of an
   OpenStreetMap file to one FlatGeobuf file with a spatial index.
+- 2027-01-02: `interiora-osm places` writes toilets, shops, restaurants, stops and other places as
+  points. The first argument is now `indoor` or `places`.
 
 ## [0.3.1] - 2026-12-24
 

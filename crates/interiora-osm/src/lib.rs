@@ -4,6 +4,6 @@ mod select;
 mod write;
 
 pub use geometry::{Geometry, Position};
-pub use read::{IndoorObject, IndoorObjects, read_indoor};
-pub use select::{COLUMNS, is_indoor};
+pub use read::{OsmObject, OsmObjects, read_objects};
+pub use select::{INDOOR, PLACES, Selection};
 pub use write::write_flatgeobuf;
